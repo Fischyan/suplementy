@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { spustSkript } from './tabulka.mjs';
+
+const stranky = JSON.parse(fs.readFileSync(new URL('./stranky.json', import.meta.url), 'utf8'));
+export const html = (d) => `<html><script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: d ? { data: d } : {} } })}</script></html>`;
+const odp = (kod, t = '') => ({ getResponseCode: () => kod, getContentText: () => t });
+const start = (fetch) => { const s = spustSkript({}, { fetch }), klic = s.klic(); return { ...s, post: (o) => s.post({ klic, ...o }), surove: s.post }; };
+const web = (u) => { const d = stranky[/vyrobek\/([^/]+)/.exec(u)[1]]; return d ? odp(200, html(d)) : odp(404); };
+
+test('bez klíče nic nevydá', () => {
+  const s = start(web);
+  assert.ok(s.surove({ akce: 'sync', klic: 'x' }).chyba);
+  assert.ok(s.surove('nesmysl').chyba);
+});
+test('srovnání: novější zápis vyhrává a druhé zařízení dostane jen změny', () => {
+  const s = start(web), z = (t, nazev) => [{ id: 'a1', t, d: { nazev, obsah: 500 } }];
+  assert.equal(s.post({ akce: 'sync', zmeny: z(10, 'Kreatin') }).polozky.length, 1);
+  const r = s.post({ akce: 'sync', od: 1, zmeny: z(5, 'Starý') });
+  assert.equal(r.polozky.length, 0);
+  assert.equal(s.post({ akce: 'sync' }).polozky[0].d.nazev, 'Kreatin');
+  assert.equal(s.post({ akce: 'sync', od: 1, zmeny: z(20, 'Nový') }).rev, 2);
+  assert.equal(s.sheets['Přehled'].h[1][0], 'Nový');
+});
+test('přečte cenu, obchody, varianty i podobné', () => {
+  const o = start(web).post({ akce: 'ceny', k: ['vilgain-kreatin-monohydrat-500-g', 'neni-takovy'] }).ceny;
+  const z = o['vilgain-kreatin-monohydrat-500-g'];
+  assert.equal(z.n, 'Vilgain Kreatin monohydrát 500 g');
+  assert.equal(z.c, 399);
+  assert.equal(z.o[0][0], 'vilgain.cz');
+  assert.ok(z.v.length >= 2 && z.s.length > 5);
+  assert.ok(z.s.every((x) => /^[a-z0-9-]+(\?varianta=[a-z0-9-]+)?$/.test(x[0]) && x[2] > 0), JSON.stringify(z.s.map((x) => x[0])));
+  assert.ok(o['neni-takovy'].neni);
+});
+test('prázdná kostra stránky se zkusí znovu', () => {
+  let n = 0;
+  const s = start((u) => (n++ < 2 ? odp(200, html(null)) : web(u)));
+  assert.equal(s.post({ akce: 'ceny', k: ['gymbeam-omega-3'] }).ceny['gymbeam-omega-3'].c, 107);
+  assert.equal(n, 3);
+});
+test('na pozadí stahuje jen hlídané, jednou denně, a výpadek nesmaže starou cenu', () => {
+  let n = 0, spadlo = false;
+  const s = start((u) => { n++; return spadlo ? odp(503) : web(u); });
+  s.post({ akce: 'sync', hlidat: { mam: ['gymbeam-omega-3', '../zle'], podobne: ['vilgain-kreatin-monohydrat-500-g'] } });
+  s.ctx.naPozadi(); assert.equal(n, 2);
+  s.ctx.naPozadi(); assert.equal(n, 2);
+  const o = s.post({ akce: 'sync' });
+  assert.equal(Object.keys(o.ceny).length, 2);
+  assert.equal(o.historie['gymbeam-omega-3'][0][1], 107);
+  assert.equal(Object.keys(s.post({ akce: 'sync', ceny: o.cenyKdy }).ceny).length, 0);
+  // den nato web neodpovídá
+  const r = s.sheets.Ceny.h.find((x) => x[0] === 'gymbeam-omega-3'), z = JSON.parse(r[2]); z.kdy -= 25 * 36e5; r[2] = JSON.stringify(z);
+  spadlo = true; s.ctx.naPozadi();
+  const po = s.post({ akce: 'sync' });
+  assert.equal(po.ceny['gymbeam-omega-3'].c, 107);
+  assert.match(po.chyba_cen, /Zboží/);
+});
