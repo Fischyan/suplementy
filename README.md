@@ -4,7 +4,7 @@ Appka do telefonu, která hlídá zásoby suplementů: naskenuješ kód, zapíš
 
 V tomhle repozitáři je jen prázdná appka. **Žádné zásoby ani spotřeba tu nejsou.** Ty drží telefon a soukromá Google tabulka majitele.
 
-- `index.html`, `app.css`, `js/`: appka bez sestavování, nasazuje ji GitHub Pages z větve `main`
+- `index.html`, `app.css`, `js/`: appka bez sestavování, nasazuje ji GitHub Pages z větve `gh-pages` (`git push origin main main:gh-pages`)
 - `js/jadro.js`: všechny výpočty (spotřeba, obsah balení, druhy, srovnání cen, upozornění), bez sítě a bez obrazovky
 - `sw.js`: ukládá appku do zařízení a posílá oznámení; při každé změně souborů zvedni `VERZE`
 - `katalog.txt`: adresy suplementů na Zboží.cz pro hledání offline, vybrané z veřejné mapy webu (`zbozi.cz/sitemap/index.xml`, soubory `d*.xml.gz`)
