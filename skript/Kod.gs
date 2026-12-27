@@ -154,14 +154,16 @@ function zpracuj_(ks, mam, konec) {
 }
 // Zboží.cz občas vrátí jen prázdnou kostru stránky, napodruhé už bývá celá.
 function stahni_(k) {
+  var odpovedi = [];
   for (var i = 0; i < 4; i++) {
     if (i) Utilities.sleep(1500 * i);
     var r = UrlFetchApp.fetch(adresa_(k), { muteHttpExceptions: true }), kod = r.getResponseCode();
     if (kod === 404 || kod === 410) return null;
+    odpovedi.push(kod + '/' + r.getContentText('UTF-8').length);
     if (kod === 200) { var z = rozeber_(r.getContentText('UTF-8')); if (z) { z.kdy = Date.now(); return z; } }
     else if (kod === 403 || kod === 429) throw new Error('Zboží.cz teď ceny nevydává (' + kod + ').');
   }
-  throw new Error('Zboží.cz neodpovědělo celou stránkou.');
+  throw new Error('Zboží.cz neodpovědělo celou stránkou (' + odpovedi.join(', ') + ').');
 }
 function kc_(h) { return Math.round((+h || 0) / 100); }
 function obr_(u) { return u ? String(u).replace(/^(https?:)?\/\//, 'https://') : ''; }
