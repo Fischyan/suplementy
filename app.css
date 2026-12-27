@@ -84,6 +84,8 @@ section>.tlac{margin-top:14px}
 .nakup>a{display:flex;align-items:center;gap:14px;text-decoration:none;margin-bottom:12px}
 .nakup>a small{font-weight:600}.nakup.pozor>a small{color:var(--pozor)}.nakup.zle>a small{color:var(--zle)}
 
+.instalace{padding:18px;border-radius:18px;background:var(--plocha)}.instalace p{color:var(--tlum)}
+
 /* Prázdno */
 .prazdno{display:grid;justify-items:center;gap:12px;text-align:center;padding:24px 8px}
 .prazdno .nadoba{width:150px;margin-bottom:12px}.prazdno h2{font-size:26px;margin:0}.prazdno p{color:var(--tlum);max-width:34ch;margin-bottom:8px}.prazdno .tlac{width:min(100%,300px)}

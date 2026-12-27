@@ -56,12 +56,19 @@ const dnyText = (p) => (p.dny.length === 7 ? 'každý den' : p.dny.map((d) => J.
 
 const prazdno = (nadpis, text) => `<section class="prazdno">${nadoba('g', 0.62, 'ok')}<h2>${nadpis}</h2><p>${text}</p><a class="tlac hlavni" href="#/sken">${I.sken}Naskenovat</a><a class="tlac" href="#/pridat">${I.lupa}Najít podle názvu</a></section>`;
 
+// ---- Instalace do telefonu ----
+let instalace = null; // nabídka prohlížeče, přijde jen když appka ještě nainstalovaná není
+const nainstalovana = () => matchMedia('(display-mode: standalone)').matches;
+const strInstalace = () => (nainstalovana() ? '' : `<section class="instalace"><h2>Appka v telefonu</h2>${instalace ? '<p>Dostane vlastní ikonu, otevírá se na celou obrazovku a funguje bez signálu.</p><button type="button" class="tlac hlavni" data-akce="instalovat">Nainstalovat</button>' : '<p>V Chromu otevři nabídku ⋮ a vyber Přidat na plochu, pak Nainstalovat.</p>'}</section>`);
+addEventListener('beforeinstallprompt', (u) => { u.preventDefault(); instalace = u; D.ohlas(); });
+addEventListener('appinstalled', () => { instalace = null; toast('Nainstalováno, ikonu najdeš na ploše.'); D.ohlas(); });
+
 // ---- Obrazovky ----
 const strany = {
   dnes() {
     const d = dnes(), vse = D.seznam(), den = new Date().toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'long' });
     const h = `<header class="vrch"><h1>Dnes</h1><p>${den}</p></header>`;
-    if (!vse.length) return h + prazdno('Začni prvním suplementem', 'Naskenuj kód na obalu, zapiš, kolik ho denně bereš, a appka si pohlídá, kdy dojde.');
+    if (!vse.length) return h + prazdno('Začni prvním suplementem', 'Naskenuj kód na obalu, zapiš, kolik ho denně bereš, a appka si pohlídá, kdy dojde.') + (instalace ? strInstalace() : '');
     const rada = vse.map((p) => ({ p, ...infoP(p) })).filter((x) => x.dnu !== null).sort((a, b) => a.dnu - b.dnu), prvni = rada[0];
     const beru = vse.filter((p) => J.bereSe(p, d));
     let hero = '';
@@ -72,7 +79,7 @@ const strany = {
     return `${h}${hero}<section><h2>Dnešní dávky</h2>${beru.length ? `<ul class="rady">${beru.map((p) => {
       const i = infoP(p), v = !!p.vynech?.[d], dosel = i.dnu === 0 && !v;
       return `<li class="${v ? 'vynechano' : ''}"><a href="#/s/${p.id}">${vizual(p, i.z, i.dnu)}<span class="popis"><b>${nz(p.nazev)}</b><small>${dosel ? 'došlo, není co vzít' : davkaText(p)}</small></span></a><button type="button" class="vzato" data-akce="vynech" data-id="${p.id}" aria-pressed="${!v}" aria-label="${e(p.nazev)}: ${v ? 'vynecháno' : 'beru'}">${v ? I.zavrit : I.dnes}</button></li>`;
-    }).join('')}</ul><p class="drobne">Zásoba se odečítá sama. Když něco dnes vynecháš, klepni na fajfku.</p>` : '<p class="drobne">Na dnešek nemáš naplánované nic.</p>'}</section>`;
+    }).join('')}</ul><p class="drobne">Zásoba se odečítá sama. Když něco dnes vynecháš, klepni na fajfku.</p>` : '<p class="drobne">Na dnešek nemáš naplánované nic.</p>'}</section>${instalace ? strInstalace() : ''}`;
   },
 
   zasoby() {
@@ -129,7 +136,7 @@ const strany = {
 
   nastaveni() {
     const { nast, spojeni, srovnano, pozadi, chybaCen } = D.kv, cas = (t) => new Date(t).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' });
-    return `<header class="vrch"><h1>Nastavení</h1></header>
+    return `<header class="vrch"><h1>Nastavení</h1></header>${strInstalace()}
     <section><h2>Upozornění</h2><div class="pole radek"><span>Kolik dní předem dokoupit</span>${krokovac('predstih', nast.predstih, 1, 60)}</div>
     ${umiOznameni() ? `<button type="button" class="tlac ${D.kv.oznameni ? '' : 'hlavni'}" data-akce="oznameni">${D.kv.oznameni ? 'Vypnout oznámení' : 'Zapnout oznámení v telefonu'}</button><p class="drobne">${D.kv.oznameni ? 'Telefon se párkrát denně podívá, co dochází a co zlevnilo. Kdy přesně, rozhoduje Android.' : 'Appku si napřed přidej na plochu, jinak Android oznámení na pozadí nepovolí.'}</p>` : '<p class="drobne">Oznámení umí appka na Androidu v Chromu, když je přidaná na ploše.</p>'}</section>
     <section><h2>Ceny a záloha v Google tabulce</h2>${spojeni ? `<p class="drobne">${D.stav.sync === 'chyba' ? `Srovnání se nepovedlo: ${e(D.stav.chyba)}` : srovnano ? `Naposledy srovnáno ${cas(srovnano)}.` : 'Ještě nesrovnáno.'} ${pozadi ? `Ceny se naposledy kontrolovaly ${cas(pozadi)}.` : 'Hlídání cen na pozadí ještě neběželo.'} ${chybaCen ? e(chybaCen) : ''}</p><div class="tlacitka"><button type="button" class="tlac hlavni" data-akce="srovnej">Srovnat teď</button><button type="button" class="tlac" data-akce="odpoj">Odpojit</button></div>` : `<p class="drobne">Bez tabulky appka počítá zásoby a spotřebu, ale nezná ceny. Vlož odkaz, který ukáže nabídka Suplementy v tabulce.</p><form data-form="spojit" class="vlozit"><input id="odkaz" name="odkaz" autocomplete="off" placeholder="Odkaz z tabulky" aria-label="Odkaz z tabulky"><button class="tlac hlavni">Propojit</button></form>`}</section>
@@ -284,6 +291,7 @@ const akce = {
   'bez-fotky'() { ctiForm(); navrh.foto = navrh.img = ''; navrh.bezFotky = true; kresli(true); },
   async srovnej() { await D.srovnej(); toast(D.stav.sync === 'hotovo' ? 'Srovnáno.' : D.stav.sync === 'offline' ? 'Jsi offline, srovná se to později.' : `Nepovedlo se: ${D.stav.chyba}`); },
   odpoj: () => D.odpoj(),
+  async instalovat() { const n = instalace; instalace = null; await n?.prompt(); D.ohlas(); },
   async zaloha() {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([D.zaloha()], { type: 'application/json' })); a.download = `suplementy-${dnes()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   },

@@ -2,7 +2,7 @@
   "name": "Suplementy",
   "short_name": "Suplementy",
   "lang": "cs",
-  "id": "./",
+  "id": "/suplementy/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -17,5 +17,5 @@
     { "name": "Naskenovat", "url": "./#/sken", "icons": [{ "src": "ikona-192.png", "sizes": "192x192" }] },
     { "name": "Co koupit", "url": "./#/koupit", "icons": [{ "src": "ikona-192.png", "sizes": "192x192" }] }
   ],
-  "share_target": { "action": "./", "method": "GET", "params": { "title": "nazev", "text": "text", "url": "adresa" } }
+  "share_target": { "action": "./", "method": "GET", "enctype": "application/x-www-form-urlencoded", "params": { "title": "nazev", "text": "text", "url": "adresa" } }
 }

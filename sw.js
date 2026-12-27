@@ -2,7 +2,7 @@
 import { upozorneni, dnesIso } from './js/jadro.js';
 import * as D from './js/data.js';
 
-const VERZE = 'suplementy-v1', FOTKY = 'suplementy-fotky';
+const VERZE = 'suplementy-v2', FOTKY = 'suplementy-fotky';
 const SOUBORY = ['./', 'app.css', 'manifest.webmanifest', 'ikona.svg', 'ikona-192.png', 'ikona-512.png', 'katalog.txt',
   'js/app.js', 'js/jadro.js', 'js/data.js', 'js/sken.js', 'vendor/zbar.js', 'vendor/zbar.wasm', 'fonty/archivo.woff2', 'fonty/archivo-ext.woff2'];
 const JE_FOTKA = /^https:\/\/([\w-]+\.sdn\.cz|images\.openfoodfacts\.org)\//;
