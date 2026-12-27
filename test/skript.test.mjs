@@ -33,6 +33,15 @@ test('přečte cenu, obchody, varianty i podobné', () => {
   assert.ok(z.s.every((x) => /^[a-z0-9-]+(\?varianta=[a-z0-9-]+)?$/.test(x[0]) && x[2] > 0), JSON.stringify(z.s.map((x) => x[0])));
   assert.ok(o['neni-takovy'].neni);
 });
+test('přečte i hotovou stránku bez datového bloku, jakou dostávají servery Googlu', () => {
+  const s = start(() => odp(200, fs.readFileSync(new URL('./stranka-google.html', import.meta.url), 'utf8')));
+  const z = s.post({ akce: 'ceny', k: ['gymbeam-omega-3'] }).ceny['gymbeam-omega-3'];
+  assert.deepEqual([z.n, z.zn, z.vn, z.c, z.p], ['GymBeam Omega 3', 'GymBeam', '60 cps.', 107, ['Kapsle', 'počet tablet 60']]);
+  assert.deepEqual(z.o, [['Fit & Zdraví', 107, 0, 0], ['Alza.cz', 119, 49, 1]]);
+  assert.deepEqual(z.v, [['60-cps', '60 cps.', 107], ['240-cps', '240 cps.', 1279]]);
+  assert.deepEqual(z.s, [['mycomedica-reishi?varianta=90-cps', 'MycoMedica Reishi, 90 cps.', 515, ['Kapsle', 'počet tablet 90'], 'https://d25-a.sdn.cz/d_25/c_img_H_Ck/mU3Bfbg.png']]);
+  assert.equal(z.img, 'https://d25-a.sdn.cz/d_25/c_img_gR_DQ/oKQ6VS.webp');
+});
 test('prázdná kostra stránky se zkusí znovu', () => {
   let n = 0;
   const s = start((u) => (n++ < 2 ? odp(200, html(null)) : web(u)));

@@ -170,6 +170,7 @@ function obr_(u) { return u ? String(u).replace(/^(https?:)?\/\//, 'https://') :
 function text_(t) { return String(t || '').replace(/\u00a0/g, ' '); }
 function rozeber_(html) {
   var m = /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/.exec(html), d;
+  if (!m) return rozeberHtml_(html);
   try { d = JSON.parse(m[1]).props.pageProps.data; } catch (e) { return null; }
   if (!d || !d.name) return null;
   var nabidky = ((d.offers || {}).items || []).filter(function (o) { return o.price && o.shop && !o.isBargainPurchase; }).map(function (o) {
@@ -187,6 +188,37 @@ function rozeber_(html) {
       return [String(x.url).replace(/^.*\/vyrobek\//, '').replace(/\/(\?|$)/, '$1'), text_(x.name), kc_(x.minPrice), (x.parameters || []).map(text_), obr_(x.image)];
     }).slice(0, 15),
     img: obr_((d.images || [])[0])
+  };
+}
+// Serverům Googlu posílá Zboží.cz hotovou stránku bez datového bloku. Název a značka jsou v popisu pro vyhledávače,
+// nabídky, balení a podobné výrobky se čtou ze značek; za názvem třídy bývá náhodná přípona, proto se hledá jen začátek.
+function rozeberHtml_(html) {
+  var vyrobek = null;
+  (html.match(/<script type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/g) || []).forEach(function (b) {
+    try { [].concat(JSON.parse(b.replace(/^<script[^>]*>|<\/script>$/g, ''))).forEach(function (x) { if (x && x['@type'] === 'Product') vyrobek = x; }); } catch (e) { /* jiný popis */ }
+  });
+  if (!vyrobek || !vyrobek.name) return null;
+  function sekce(id) { var i = html.indexOf('id="' + id + '"'); if (i < 0) return ''; var k = html.indexOf('<section', i); return html.slice(i, k < 0 ? html.length : k); }
+  function casti(h, znacka) { return h.split(znacka).slice(1); }
+  function cisty(t) { return text_(String(t || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')).trim(); }
+  function prvek(h, trida) { var x = new RegExp('<(\\w+)[^>]*class="[^"]*' + trida + '[^"]*"[^>]*>([\\s\\S]*?)</\\1>').exec(h); return x ? cisty(x[2]) : ''; }
+  function cislo(t) { var x = /(\d[\d ]*)(?:,\d+)? Kč/.exec(text_(t)); return x ? +x[1].replace(/ /g, '') : /zdarma/i.test(t) ? 0 : null; }
+  var nabidky = casti(sekce('product-offers') || sekce('product-top-offers'), '<article').map(function (h) {
+    var doprava = (h.match(/<li[^>]*>(?:Doprava|Osobní odběr)[\s\S]*?<\/li>/g) || []).map(function (x) { return cislo(cisty(x)); }).filter(function (x) { return x !== null; });
+    return [prvek(h, 'ProductOffer_shopName__'), cislo(prvek(h, 'ProductOfferPrice_root__')), doprava.length ? Math.min.apply(null, doprava) : null, /availability--available/.test(h) ? 1 : 0];
+  }).filter(function (n) { return n[0] && n[1]; }).sort(function (a, b) { return a[1] - b[1]; });
+  var nabidka = [].concat(vyrobek.offers || []), c = nabidky.length ? nabidky[0][1] : Math.round(nabidka.reduce(function (x, o) { return x || +o.lowPrice || +o.price; }, 0) || 0);
+  var baleni = casti(sekce('varianty'), '<li').map(function (h) { return [(/[?&]varianta=([a-z0-9-]+)/.exec(h) || [])[1], cisty((/<h6>([\s\S]*?)<\/h6>/.exec(h) || [])[1]), cislo(prvek(h, 'VariantItem_price__')), /VariantsList_item--selected/.test(h)]; }).filter(function (v) { return v[0]; });
+  var obrazek = [].concat(vyrobek.image || [])[0];
+  return {
+    n: cisty(vyrobek.name), zn: cisty((vyrobek.brand || {}).name), vn: (baleni.filter(function (v) { return v[3]; })[0] || [])[1] || '',
+    c: c, o: nabidky.slice(0, 6),
+    v: baleni.map(function (v) { return [v[0], v[1], v[2] || 0]; }).slice(0, 40),
+    p: prvek(html, 'ProductIntroduction_descriptionMobile__').split(', ').filter(String),
+    s: casti(sekce('podobne-vyrobky'), '<article').filter(function (h) { return !/SponsoredLabel_/.test(h); }).map(function (h) {
+      return [((/href="\/vyrobek\/([^"]+)"/.exec(h) || [])[1] || '').replace(/\/(\?|$)/, '$1'), prvek(h, 'ProductCarouselItem_productName__'), cislo(prvek(h, 'ProductCarouselItem_price__')), prvek(h, 'ProductCarouselItem_description__').split(', ').filter(String), obr_(cisty((/<img[^>]*src="([^"]+)"/.exec(h) || [])[1]).split('?')[0])];
+    }).filter(function (x) { return KLIC.test(x[0]) && x[2]; }).slice(0, 15),
+    img: obr_(typeof obrazek === 'string' ? obrazek : (obrazek || {}).contentUrl)
   };
 }
 function listCeny_() { return list_(SpreadsheetApp.getActiveSpreadsheet(), LIST_CENY, ['klíč', 'kdy', 'data'], true); }
