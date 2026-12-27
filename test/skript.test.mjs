@@ -56,3 +56,18 @@ test('na pozadí stahuje jen hlídané, jednou denně, a výpadek nesmaže staro
   assert.equal(po.ceny['gymbeam-omega-3'].c, 107);
   assert.match(po.chyba_cen, /Zboží/);
 });
+test('stránka nastavení se ukáže jen s heslem a bez něj neprozradí klíč', () => {
+  const s = start(web), html = [];
+  s.ctx.HtmlService = { createHtmlOutput: (h) => { html.push(h); return { setTitle() { return this; }, addMetaTag() { return this; } }; } };
+  const spoustece = [];
+  s.ctx.ScriptApp = { getProjectTriggers: () => [], newTrigger: (f) => ({ timeBased: () => ({ everyHours: () => ({ create: () => spoustece.push(f) }) }) }) };
+  const jdi = (n) => s.ctx.doGet({ parameter: n === undefined ? {} : { nastavit: n } });
+  jdi('x'); jdi(); jdi('undefined'); s.ctx.doGet();
+  assert.equal(html.length, 0);
+  s.ctx.VSTUP = 'tajne'; jdi('x'); jdi(); assert.equal(html.length, 0);
+  jdi('tajne');
+  assert.deepEqual(spoustece, ['naPozadi']);
+  assert.match(html[0], /107 Kč/); assert.doesNotMatch(html[0], /klic=/);
+  s.ctx.ADRESA_WEBU = 'https://script.google.com/macros/s/abc/exec'; jdi('tajne');
+  assert.match(html[1], /suplementy\/#klic=/);
+});

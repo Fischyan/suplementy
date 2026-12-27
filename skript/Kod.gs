@@ -37,7 +37,21 @@ function klic_() {
 }
 
 // ---- Vstup z appky ----
-function doGet() { return ContentService.createTextOutput('Suplementy běží.'); }
+// Vedle tohoto souboru je v projektu soubor Vstup.gs, který v repozitáři schválně není:
+//   var VSTUP = 'náhodné heslo k nastavení'; var ADRESA_WEBU = 'adresa nasazené webové aplikace, končí /exec';
+function doGet(e) {
+  if (typeof VSTUP === 'undefined' || !VSTUP || !e || !e.parameter || e.parameter.nastavit !== VSTUP) return ContentService.createTextOutput('Suplementy běží.');
+  return nastaveni_();
+}
+// Stránka k povolení a propojení, kterou jde projít celou z telefonu.
+function nastaveni_() {
+  var ceny = '', web = typeof ADRESA_WEBU === 'undefined' ? '' : ADRESA_WEBU;
+  zapni();
+  try { ceny = 'Ceny ze Zboží.cz fungují (zkouška: ' + stahni_('gymbeam-omega-3').c + ' Kč).'; } catch (x) { ceny = 'Ceny se zatím nepodařilo přečíst: ' + (x && x.message || x); }
+  var html = '<base target="_top"><style>body{font:18px/1.5 sans-serif;margin:32px 20px;color:#0c2016;background:#edf3ec}a{display:block;margin-top:24px;padding:16px;border-radius:12px;background:#0c2016;color:#fff;text-align:center;text-decoration:none;font-weight:bold}</style><h1>Povoleno</h1><p>' + ceny.replace(/[<>&]/g, '') + '</p>'
+    + (web ? '<a href="' + odkaz_(web) + '">Propojit appku</a>' : '<p>Teď se vrať do chatu a napiš <b>hotovo</b>.</p>');
+  return HtmlService.createHtmlOutput(html).setTitle('Suplementy').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
 function doPost(e) {
   var o;
   try {
